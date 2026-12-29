@@ -1,0 +1,47 @@
+# ============================================================
+# Local run: app + Prometheus + Grafana
+#   docker compose up --build
+# Then open:
+#   App        -> http://localhost:5000
+#   Prometheus -> http://localhost:9090
+#   Grafana    -> http://localhost:3000  (admin / admin)
+# Stop with: docker compose down
+# ============================================================
+
+services:
+  app:
+    build: .
+    container_name: devsecops-app
+    ports:
+      - "5000:5000"
+    environment:
+      - APP_ENV=local
+      - APP_VERSION=1.0.0
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: devsecops-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - app
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: devsecops-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      # Auto-provision the Prometheus datasource + dashboard on startup.
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+    restart: unless-stopped

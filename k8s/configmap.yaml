@@ -1,0 +1,11 @@
+# ConfigMap = non-sensitive configuration, injected as env vars.
+# (Passwords/tokens would go in a Secret instead, never a ConfigMap.)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: devsecops-app-config
+  namespace: devsecops
+data:
+  APP_ENV: "kubernetes"
+  APP_VERSION: "1.0.0"
+  PORT: "5000"

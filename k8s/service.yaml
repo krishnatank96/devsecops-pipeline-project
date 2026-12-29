@@ -1,0 +1,19 @@
+# Service = stable network endpoint in front of the pods.
+# Pods come and go (new IPs); the Service DNS name stays the same:
+#   devsecops-app.devsecops.svc.cluster.local
+apiVersion: v1
+kind: Service
+metadata:
+  name: devsecops-app
+  namespace: devsecops
+  labels:
+    app: devsecops-app
+spec:
+  type: LoadBalancer    # cloud (AKS) gives an external IP.
+                        # On local Minikube use: minikube service devsecops-app -n devsecops
+  selector:
+    app: devsecops-app
+  ports:
+    - name: http
+      port: 80          # external port
+      targetPort: 5000  # container port

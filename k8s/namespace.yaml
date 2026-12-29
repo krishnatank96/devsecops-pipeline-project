@@ -1,0 +1,7 @@
+# Namespace = logical isolation for this project inside the cluster.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: devsecops
+  labels:
+    app: devsecops-app

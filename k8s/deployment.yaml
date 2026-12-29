@@ -1,0 +1,70 @@
+# Deployment = keeps 2 replicas of the app running and
+# performs rolling updates when the image changes.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: devsecops-app
+  namespace: devsecops
+  labels:
+    app: devsecops-app
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: devsecops-app
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1          # 1 extra pod during update
+      maxUnavailable: 0    # never drop below 2 available pods
+  template:
+    metadata:
+      labels:
+        app: devsecops-app
+      annotations:
+        # Prometheus annotation-based discovery (if using prometheus-operator
+        # or annotation scraping). Our /metrics endpoint is scraped.
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "5000"
+        prometheus.io/path: "/metrics"
+    spec:
+      containers:
+        - name: app
+          # Jenkins replaces this tag with the build number on deploy.
+          image: krishnatank96/devsecops-app:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 5000
+          envFrom:
+            - configMapRef:
+                name: devsecops-app-config
+          # Resource requests = guaranteed minimum, limits = maximum.
+          # Prevents one pod from starving the node.
+          resources:
+            requests:
+              cpu: "100m"        # 0.1 CPU core
+              memory: "128Mi"
+            limits:
+              cpu: "500m"        # 0.5 CPU core
+              memory: "256Mi"
+          # Readiness probe: is the pod ready to receive traffic?
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          # Liveness probe: is the pod still alive? Restart if not.
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          # Security context: never run as root inside the cluster.
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL

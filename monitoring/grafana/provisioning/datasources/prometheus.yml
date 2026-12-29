@@ -1,0 +1,11 @@
+# Grafana datasource provisioning: auto-connect Grafana to Prometheus.
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090   # Docker Compose service name
+    isDefault: true
+    editable: true

@@ -1,0 +1,9 @@
+# Copy this file to terraform.tfvars and change values if needed.
+# terraform.tfvars is git-ignored so your settings stay local.
+
+resource_group_name = "rg-devsecops-dev"
+location            = "centralindia"
+acr_name            = "acrdevsecopskrishna"   # must be globally unique
+aks_cluster_name    = "aks-devsecops-dev"
+node_count          = 1
+node_vm_size        = "Standard_B2s"

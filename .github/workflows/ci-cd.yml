@@ -1,0 +1,80 @@
+# ============================================================
+# GitHub Actions CI/CD (alternative to Jenkins)
+# Runs on every push / pull request to main.
+#
+# Pipeline: test -> SonarQube scan -> Docker build ->
+#           Trivy scan -> push to Docker Hub
+#
+# GitHub secrets needed (Settings -> Secrets and variables -> Actions):
+#   DOCKERHUB_USERNAME, DOCKERHUB_TOKEN
+#   SONAR_TOKEN, SONAR_HOST_URL   (optional; scan is skipped if unset)
+# ============================================================
+
+name: DevSecOps CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  IMAGE_NAME: ${{ secrets.DOCKERHUB_USERNAME }}/devsecops-app
+
+jobs:
+  build-test-scan:
+    runs-on: ubuntu-latest
+    env:
+      # Exposed at job level so the SonarQube step can be skipped
+      # when the secret is not configured.
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # full history helps SonarQube blame info
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r app/requirements.txt pytest
+
+      - name: Run unit tests
+        run: pytest app/tests/ -v
+
+      - name: SonarQube scan (SAST)
+        if: ${{ env.SONAR_TOKEN != '' }}
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+        uses: SonarSource/sonarqube-scan-action@v4
+
+      - name: Build Docker image
+        run: docker build -t $IMAGE_NAME:${{ github.sha }} -t $IMAGE_NAME:latest .
+
+      - name: Trivy vulnerability scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ env.IMAGE_NAME }}:${{ github.sha }}
+          format: table
+          exit-code: "1"               # fail pipeline on findings
+          severity: HIGH,CRITICAL
+
+      - name: Log in to Docker Hub
+        if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Push image to Docker Hub
+        if: github.event_name == 'push'
+        run: |
+          docker push $IMAGE_NAME:${{ github.sha }}
+          docker push $IMAGE_NAME:latest
